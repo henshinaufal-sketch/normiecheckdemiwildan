@@ -12,13 +12,25 @@ const bands = {
 }
 const normalize = s => s.normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
 const games = new Map()
+const catalog=[]
 const list = document.createElement('datalist')
 list.id = 'games'
 document.body.append(list)
 function register(name, score, ...aliases) {
   const game = {name,score}
-  list.append(new Option(aliases.join(', '),name))
-  for (const title of [name,...aliases]) games.set(normalize(title),game)
+  if(/^FIFA Soccer /.test(name)) aliases.push(name.replace('Soccer ',''))
+  if(name.startsWith('Grand Theft Auto: ')) aliases.push(name.replace('Grand Theft Auto:', 'GTA'))
+  if(name.startsWith('Pro Evolution Soccer ')) aliases.push(name.replace('Pro Evolution Soccer','PES'))
+  const ff=name.match(/^Final Fantasy ([IVX]+)$/i)
+  if(ff) {
+    const number='- I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI'.split(' ').indexOf(ff[1].toUpperCase())
+    if(number>0) aliases.push('FF'+number,'FF'+ff[1],'Final Fantasy '+number)
+  }
+  catalog.push({game,aliases,keys:[name,...aliases].map(normalize)})
+  for (const title of [name,...aliases]) {
+    if (!games.has(normalize(title))) games.set(normalize(title),game)
+  }
+  return game
 }
 for (const [value, titles] of Object.entries(bands)) {
   for (const entry of titles.split('|')) {
@@ -31,65 +43,210 @@ register('PUBG: Battlegrounds',95,'PUBG')
 register('Call of Duty: Warzone',100,'Warzone','COD Warzone')
 
 const $ = selector => document.querySelector(selector)
-const form = $('form')
-const result = $('#result')
-const inputs = []
-let saved = []
-try { saved = JSON.parse(localStorage.getItem('favorites')) || [] } catch {}
-for (let i=0;i<10;i++) {
-  const label = document.createElement('label')
-  label.innerHTML = '<span class="number">'+String(i+1).padStart(2,'0')+'</span><input required maxlength="100" list="games" autocomplete="off" placeholder="Ketik judul game...">'
-  const input = label.lastChild
-  input.value = saved[i] || ''
-  inputs.push(input)
-  $('#fields').append(label)
-}
-function update() {
-  const seen = new Set()
-  for (const input of inputs) {
-    const key = normalize(input.value)
-    const id = games.get(key)?.name || key
-    input.setCustomValidity(!key ? 'Masukkan judul game.' : seen.has(id) ? 'Game ini sudah ada di daftar.' : '')
-    if (key) seen.add(id)
-    input.parentElement.classList.toggle('filled',input.validity.valid)
+register('FINAL FANTASY XV WINDOWS EDITION',75,'Final Fantasy XV','FFXV')
+register('Far Cry 3',75)
+register('The Sims Legacy Collection',75)
+for (const [score,titles] of Object.entries(extraGames).reverse()) {
+  for(const entry of titles.split('|')) {
+    const [name,...aliases]=entry.split(':')
+    if(!games.has(normalize(name))) register(name,Number(score),...aliases)
   }
-  $('#count').textContent = seen.size+' / 10'
-  try { localStorage.setItem('favorites',JSON.stringify(inputs.map(i=>i.value))) } catch {}
 }
-form.oninput = update
-update()
-$('#info').onclick = () => $('dialog').showModal()
-$('#reset').onclick = () => {
-  inputs.forEach(i=>i.value='')
-  update()
-  inputs[0].focus()
+for (const [name,score,publisher] of historicalGames) {
+  const versions=/^Pokemon .+\/Pokemon /.test(name)?name.split('/'):[name]
+  for(const title of versions) {
+    if(!games.has(normalize(title))) register(title,score).publisher=publisher
+  }
 }
-form.onsubmit = event => {
-  event.preventDefault()
-  const rows = inputs.map(i=>games.get(normalize(i.value)) || {name:i.value.trim()})
-  const known = rows.filter(r=>r.score)
-  const score = Math.round(known.reduce((sum,r)=>sum+r.score,0)/known.length)
-  $('#label').textContent = 'Hasil normie check'
-  $('#count').textContent = known.length+' / 10 dikenali'
-  form.hidden = true
-  result.hidden = false
-  result.innerHTML = '<output></output><h2></h2><p></p><ul></ul><button class="primary">← Edit daftar</button>'
-  $('output').textContent = known.length ? score+'/100' : '—'
-  $('#result h2').textContent = !known.length ? 'Belum ada judul yang dikenali' : score>=85 ? 'Super normie!' : score>=70 ? 'Tim mainstream' : score>=50 ? 'Selera campuran' : 'Pemburu game niche'
-  $('#result p').textContent = known.length ? 'Rata-rata popularitas dari '+known.length+' game di katalog lokal. '+(known.length<10?'Judul bertanda — tidak dihitung.':'') : 'Edit daftar dan pilih judul dari saran untuk mendapatkan skor.'
-  for (const row of rows) {
-    const item = document.createElement('li')
-    const value = document.createElement('b')
-    value.textContent = row.score || '—'
-    item.append(row.name,value)
-    $('#result ul').append(item)
+catalog.sort((a,b)=>b.game.score-a.game.score)
+$('#stats').textContent=catalog.length.toLocaleString('id-ID')+' judul · Skor perkiraan dari penjualan lama dan kurasi lokal'
+function suggest(query) {
+  const key=normalize(query)
+  const prefix=[],other=[]
+  for(const item of catalog) {
+    if(item.keys.some(k=>k.startsWith(key))) prefix.push(item)
+    else if(other.length<12 && item.keys.some(k=>k.includes(key))) other.push(item)
+    if(prefix.length===12) break
   }
-  $('#result button').onclick = () => {
-    result.hidden = true
-    form.hidden = false
-    $('#label').textContent = '10 game favoritmu'
-    update()
-    $('article').scrollIntoView()
+  const results=prefix.concat(other)
+  const exact=games.get(key)
+  if(exact) results.unshift({game:exact,aliases:[query]})
+  const seen=new Set()
+  const options=[]
+  for(const {game,aliases} of results) {
+    if(seen.has(game)) continue
+    seen.add(game)
+    options.push(new Option(aliases.join(', '),game.name))
+    if(options.length===12) break
   }
-  $('article').scrollIntoView()
+  list.replaceChildren(...options)
+}
+const publishers = [
+  ['Rockstar Games',/^(Grand Theft Auto|Red Dead)/],
+  ['EA',/^(EA Sports|FIFA|The Sims|Apex Legends|Battlefield|Need for Speed|Titanfall|Mass Effect|Plants vs)/],
+  ['Ubisoft',/^(Far Cry|Assassin|Rainbow Six)/],
+  ['Activision Blizzard',/^(Call of Duty|Overwatch|Diablo|World of Warcraft)/],
+  ['Riot Games',/^(Valorant|League of Legends)/],
+  ['Valve',/^(Counter-Strike|Dota|Portal|Left 4 Dead|Team Fortress|Half-Life)/],
+  ['Nintendo',/^(Mario Kart|Super Mario|Animal Crossing|The Legend of Zelda)/],
+  ['Sony',/^(God of War|The Last of Us|Marvel’s Spider|Ghost of Tsushima|Horizon Zero)/],
+  ['Microsoft',/^(Minecraft|Forza)/], ['Epic Games',/^Fortnite/],
+  ['Bandai Namco',/^(Elden Ring|Dark Souls|Tekken)/],
+  ['Square Enix',/^Final Fantasy/i], ['Supercell',/^(Clash|Brawl Stars)/],
+  ['HoYoverse',hoyo], ['Krafton',/^PUBG/],
+  ['Garena',/^Free Fire/], ['Moonton',/^Mobile Legends/], ['Roblox Corporation',/^Roblox/]
+]
+function assess(name,titles) {
+  const rows = titles.map(t=>games.get(normalize(t))).filter(Boolean).map(game=>({
+    ...game, publisher:game.publisher || publishers.find(([,pattern])=>pattern.test(game.name))?.[0]
+  })).sort((a,b)=>b.score-a.score)
+  if (!rows.length) return null
+  const big = rows.filter(r=>r.publisher).length
+  const popular = Math.round(rows.reduce((s,r)=>s+r.score,0)*.6/rows.length)
+  const corporate = Math.round(40*big/rows.length)
+  const discount = rows.some(r=>r.name==='Stardew Valley') ? -5 : 0
+  const score = popular+corporate+discount
+  const level = score>=75?3:score>=50?2:score>=25?1:0
+  const violations = [
+    ['Pasal Triple A',big>0,big+' game lu dari publisher besar. CEO-nya titip salam, yacht-nya udah jadi.'],
+    ['Pasal Kebanyakan Temen',rows.some(r=>r.score>=90),'Game lu rame banget. Lu pilih sendiri apa hasil voting grup?'],
+    ['Pasal Anak Skena',rows.some(r=>r.score<=45),'Ada game yang judulnya aja bikin petugas buka kamus.'],
+    ['Pasal Jalur Tengah',rows.every(r=>r.score>45 && r.score<90),'Pilihan lu aman semua. Takut ribut di tongkrongan?']
+  ]
+  const verdict = [
+    ['Gamer Skena','Petugas nyerah. Lu nemu game beginian dari mana?','Ajak satu temen main game favorit lu. Jelasin dulu cara install-nya.'],
+    ['Sipaling Indie','Lu masih bisa lolos dari razia, asal gak mulai ceramah soal hidden gem.','Main satu game populer tanpa bilang “overrated”.'],
+    ['Normie Fungsional','Lu masih bisa berbaur sama gamer asli, asal gak ada yang buka daftar favorit lu.','Masa percobaan enam bulan. Wajib nyebut satu game indie tiap kali nongkrong, walaupun gak ditanya.'],
+    ['Just a normie','Selamat, selera kamu pasaran banget. Emang boleh jadi se-normie ini?','Gelar gamer kamu dicabut, diganti jadi “lapper”. Lebih akurat sih.']
+  ][level]
+  personalize(rows,violations,verdict)
+  const breakdown = [['Game rame (maks 60)',popular],['Publisher besar (maks 40)',corporate]]
+  if(discount) breakdown.push(['Punya Stardew Valley',discount])
+  return {name,rows,score,level,verdict,violations,breakdown,big}
+}
+const input=$('#title')
+input.oninput=()=>suggest(input.value)
+suggest('')
+const preview=assess('Anak warnet',['Minecraft','RDR2','Valorant','Dota 2','FIFA 23','GTA V','Fortnite','Hades','Celeste','Stardew Valley'])
+let titles=[]
+let current=null
+let file=null
+try {
+  titles=JSON.parse(localStorage.getItem('favorites')||'[]').filter(Boolean).slice(0,10)
+  $('#name').value=localStorage.getItem('nickname')||''
+} catch {}
+function key(title) {
+  return normalize(games.get(normalize(title))?.name||title)
+}
+function refresh() {
+  const known=titles.filter(t=>games.has(normalize(t))).length
+  $('#choices').replaceChildren()
+  titles.forEach((title,i)=>{
+    const chip=document.createElement('button')
+    chip.type='button'
+    chip.textContent=title+(games.has(normalize(title))?'':' (?)')+'  ×'
+    chip.setAttribute('aria-label','Hapus '+title)
+    chip.onclick=()=>{
+      titles.splice(i,1)
+      refresh()
+      input.focus()
+    }
+    $('#choices').append(chip)
+  })
+  $('#count').textContent=titles.length+' / 10 game favorit'
+  $('#reset').hidden=!titles.length
+  $('#check').disabled=titles.length!==10
+  input.disabled=$('#add').disabled=titles.length===10
+  $('#notice').textContent=known<titles.length?'Judul bertanda (?) belum ada di katalog dan dilewati saat menghitung skor.':''
+  try {localStorage.setItem('favorites',JSON.stringify(titles))} catch {}
+}
+refresh()
+$('form').onsubmit=async e=>{
+  e.preventDefault()
+  if(titles.length<10) {
+    const t=input.value.trim()
+    if(!key(t)) return $('#notice').textContent='Ketik judul game dulu.'
+    if(titles.some(other=>key(other)===key(t))) return $('#notice').textContent='Game itu udah masuk daftar.'
+    suggest('')
+    titles.push(games.get(normalize(t))?.name||t)
+    input.value=''
+    refresh()
+    if(titles.length<10) input.focus()
+    else $('#check').focus()
+    return
+  }
+  file=null
+  const name=$('#name').value.trim()
+  try {localStorage.setItem('nickname',name)} catch {}
+  current=assess(name||'Anak warnet',titles)
+  if(!current) return $('#notice').textContent='Belum ada game yang dikenali. Pilih minimal satu judul dari saran.'
+  await fonts
+  ticket(current,false)
+  $('#controls').hidden=false
+  $('#tear').hidden=false
+  $('#done').hidden=true
+  $('section').className='ready'
+  $('#ticket').className='printing'
+  $('section').scrollIntoView({behavior:'smooth'})
+  const printed=current
+  receipt(current).toBlob(blob=>{
+    if(blob && current===printed) file=new File([blob],'normie-meter-'+current.score+'.png',{type:'image/png'})
+  })
+}
+$('#reset').onclick=()=>{
+  titles=[]
+  input.value=''
+  refresh()
+  input.focus()
+}
+const fonts=Promise.allSettled([document.fonts.load('500 16px Manrope'),document.fonts.load('800 16px Manrope'),document.fonts.load('20px Caveat')])
+fonts.then(()=>ticket(preview,true))
+function download() {
+  if(!file) return
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(file)
+  link.download=file.name
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+async function share() {
+  if(file && navigator.canShare?.({files:[file]})) {
+    try { await navigator.share({files:[file]}) }
+    catch(e) { if(e.name!=='AbortError') download() }
+  } else download()
+}
+function tear() {
+  if(!file || !$('section').classList.contains('ready')) return
+  $('section').className='torn'
+  $('#ticket').className=''
+  $('#tear').hidden=true
+  $('#done').hidden=false
+  share()
+}
+$('#tear button').onclick=tear
+$('#share').onclick=share
+$('#save').onclick=download
+$('#edit').onclick=()=>{
+  file=current=null
+  $('section').className=''
+  $('#controls').hidden=true
+  ticket(preview,true)
+  window.scrollTo({top:0,behavior:'smooth'})
+}
+const sheet=$('#ticket')
+let start=null
+sheet.onpointerdown=e=>{
+  if(!$('section').classList.contains('ready')) return
+  start=e.clientY
+  sheet.setPointerCapture(e.pointerId)
+}
+sheet.onpointermove=e=>{
+  if(start===null) return
+  const distance=Math.max(0,Math.min(90,e.clientY-start))
+  sheet.style.transform='translateY('+distance+'px) rotate('+distance/15+'deg)'
+}
+sheet.onpointerup=sheet.onpointercancel=e=>{
+  sheet.style.transform=''
+  if(start!==null && e.type==='pointerup' && e.clientY-start>48) tear()
+  start=null
 }
