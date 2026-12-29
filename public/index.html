@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Normie Check — Cek selera gaming kamu</title>
+<link rel="stylesheet" href="style.css">
+<header><nav><b><i>✚</i> NORMIE CHECK</b><button id="info">Cara kerja <strong>?</strong></button></nav></header>
+<main>
+<section><div><small>★ &nbsp; GAMING TASTE TEST</small>
+<h1>Seberapa <br><em>normie</em> kamu?</h1>
+<p>Masukkan 10 game favorit yang pernah kamu mainkan.<br> Cari tahu seberapa mainstream selera gaming kamu.</p></div>
+<img src="console.svg" alt="Konsol game retro tersenyum"></section>
+<article>
+<div class="bar"><h2 id="label">10 game favoritmu</h2><b id="count">0 / 10</b></div>
+<form><div id="fields"></div>
+<div class="actions"><button type="button" id="reset">↺ &nbsp; Reset</button><button class="primary">Cek skor normie &nbsp; →</button></div>
+</form>
+<div id="result" hidden></div>
+</article>
+</main>
+<dialog><h2>Cara kerja</h2><p>Isi 10 judul berbeda. Urutan bebas. Pilih saran agar judul dikenali, atau ketik sendiri.</p><p>Setiap game di katalog lokal punya nilai popularitas editorial dari 10 sampai 100. Skormu adalah rata-rata nilai game yang dikenali. Makin tinggi, makin mainstream. Judul di luar katalog dilewati.</p><p>Ini kuis hiburan tanpa data Steam. Daftar tersimpan di browser ini sampai kamu reset.</p><button class="primary" onclick="this.parentElement.close()">Mengerti</button></dialog>
+<script src="app.js"></script>
+</html>
