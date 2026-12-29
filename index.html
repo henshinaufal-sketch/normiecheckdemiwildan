@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>“Sipaling gak normie” Detector</title>
+<link rel="stylesheet" href="style.css">
+<header>🎮 Normie Check · Ini satir yah ges, jangan dimasukin ke hati</header>
+<main>
+<h1>“Sipaling gak<br>normie” Detector</h1>
+<p>Coba cek 10 game favorit lu<br>normies apa enggak</p>
+<form>
+<input id="name" placeholder="Nama panggilan (opsional)" aria-label="Nama panggilan" maxlength="24">
+<div class="row"><input id="title" list="games" autocomplete="off" aria-label="Judul game" placeholder="Ketik judul game…" maxlength="180"><button id="add">Tambah</button></div>
+<small id="stats"></small>
+<div id="choices"></div>
+<div class="row"><span id="count" aria-live="polite"></span><button type="button" id="reset" hidden>Reset</button><button id="check" disabled>Cek</button></div>
+<div id="notice" role="status"></div>
+</form>
+</main>
+<section>
+<div class="printer"><div></div></div>
+<div id="slot"><canvas id="ticket" width="1650" height="2040" role="img"></canvas></div>
+<div id="controls" hidden>
+<div id="tear">Tarik buat nyobek <button>✂ &nbsp; Sobek</button></div>
+<div id="done" hidden><button id="edit">Cek lagi</button><button id="share">↗ &nbsp; Bagikan</button><button id="save" aria-label="Unduh struk PNG" title="Unduh struk PNG">⤓</button></div>
+</div>
+</section>
+<script src="history.js"></script>
+<script src="extra.js"></script>
+<script src="roasts.js"></script>
+<script src="ticket.js"></script>
+<script src="app.js"></script>
+</html>
